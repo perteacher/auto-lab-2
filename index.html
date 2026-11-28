@@ -77,6 +77,27 @@ const BOSSES=[
   {id:'mimic',name:'흉내 등불',hp:120,atk:13,def:3,exp:80,gold:80,col:'#2c3448',shape:'mimic',feint:.4,ai:['atk','veil','heavy','cast'],
     ai2:['decoy','heavy','veil','cast'],minion:'flicker',p2msg:'흉내 등불의 불빛이 파랗게 일렁인다! 이제 <b>🕯️ 가짜 등불</b>을 피워 올린다.'},
 ];
+// 📖 도감: 처음 만나면 대응 요령을 알려 주고, 같은 적을 DEX_GOAL마리 쓰러뜨리면 '연구 완료' — 그 적에게 주는 피해 +10%
+const DEX_GOAL=10;
+const DEX_TIP={
+  slime:'🫧부풀기 전에 몰아쳐라. 🔥불에 약하다.',
+  bat:'🌑어둠에 숨으면 칼이 빗나간다 — 🔥불로 비추면 오히려 더 아프다.',
+  armor:'🛡️방패 판엔 칼이 안 먹힌다. 그 판은 🔥💧마법이나 🛡️방어로 넘기고, 💢강타는 끊어라.',
+  wisp:'🔥불을 먹고 회복한다! 💧물살로 꺼라.',
+  book:'🔮주문은 파티 전체를 친다 — 🔥일격·🔨강타로 먼저 끊어라. 🔥약점.',
+  ink:'💢힘 모으기가 잦다. 끊거나 바위의 📣도발·🛡️방어로 받아라. 🔥약점.',
+  bell:'🔔울림은 무작위 세 번 — 모두 🛡️방어하면 거의 안 아프다.',
+  mirror:'❄️얼음 껍질은 🔥불이나 치명타로 깬다. 🪞되비추기 판엔 💧물만 안전.',
+  mist:'🌫️안개를 뿌리면 다음 판 속셈이 가려진다 — 끊거나 🌪️불꽃 바람으로 흩어라.',
+  thief:'🫳MP 많은 사람의 빛을 훔친다. 💧물살로 빨리 잡으면 돌려받는다.',
+  keeper:'분노하면 👥졸개를 부른다 — 끊거나 🌪️로 한꺼번에 쓸어라.',
+  sage:'분노하면 🤐침묵의 장! 기술이 봉인되기 전에 끊어라. 🔥약점.',
+  moth:'분노하면 🐛고치로 회복한다 — 🔥불로 태워라. 🔥약점.',
+  mimic:'안개·강타·주문을 섞는다. 분노하면 🕯️가짜 등불 — 우선순위를 정해 끊어라.',
+};
+const DEX_LIST=()=>[...ENEMIES.map(e=>({...e,at:e.fl[0]})),...BOSSES.map((b,i)=>({...b,at:(i+1)*5}))].sort((a,b)=>a.at-b.at||!!a.ai2-!!b.ai2);
+const dexOf=id=>(S.dex=S.dex||{},S.dex[id]);
+const dexDone=id=>{const d=dexOf(id);return !!d&&d.k>=DEX_GOAL};
 // 보스가 2단계에서 불러내는 졸개
 const SHADE={id:'shade',name:'그림자 졸개',hp:15,atk:6,def:0,exp:3,gold:2,col:'#2a2240',shape:'ink',ai:['atk']};
 const MINIONS={shade:SHADE,flicker:{id:'flicker',name:'가짜 등불',hp:18,atk:7,def:0,exp:4,gold:3,col:'#9fc4ff',shape:'wisp',ai:['atk']}};
@@ -184,7 +205,7 @@ const PMAX=3;
 function starterGear(id,best){const p=Math.max(1,Math.round(1+best*.4));
   return{weapon:{name:'평범한 '+WN[id][0],atk:p,r:0},armor:{name:'평범한 천옷',def:Math.round(best*.15),hp:Math.round(best*.8),r:0}}}
 function newSave(){return{v:SAVE_VER,lv:1,exp:0,gold:20,hp:null,mp:null,potions:2,best:0,checkpoint:1,
-  weapon:{name:'평범한 막대',atk:1,r:0},armor:{name:'평범한 천옷',def:0,hp:0,r:0},stats:{wins:0,deaths:0,perfects:0},perks:{},pendingPerks:0,party:{yeoul:{joined:false,hp:null,mp:null,...starterGear('yeoul',0)},bawi:{joined:false,hp:null,mp:null,...starterGear('bawi',0)}},created:Date.now()};}
+  weapon:{name:'평범한 막대',atk:1,r:0},armor:{name:'평범한 천옷',def:0,hp:0,r:0},stats:{wins:0,deaths:0,perfects:0},perks:{},pendingPerks:0,dex:{},party:{yeoul:{joined:false,hp:null,mp:null,...starterGear('yeoul',0)},bawi:{joined:false,hp:null,mp:null,...starterGear('bawi',0)}},created:Date.now()};}
 function migrate(s){
   if(!s||typeof s!=='object')return null;
   if(!s.v)s.v=1; // 버전 없던 시절 대비
@@ -194,6 +215,8 @@ function migrate(s){
   if(s.v===3){ // v4: 동료 장비. 지나온 층만큼 동료에게 기본 장비를 맞춰 줌(옛 세이브에서도 동료가 약하지 않게)
     s.party=s.party||{};['yeoul','bawi'].forEach(id=>{const p=s.party[id]=s.party[id]||{joined:false,hp:null,mp:null};const g=starterGear(id,s.best||0);if(!p.weapon)p.weapon=g.weapon;if(!p.armor)p.armor=g.armor});
     s.gearNews=true;s.v=4}
+  if(!s.dex){ // 도감 도입 전 세이브: 이미 지나온 층의 적은 '만난 적'으로 채워 둠(처치 수는 0부터)
+    s.dex={};ENEMIES.forEach(e=>{if((s.best||0)>=e.fl[0])s.dex[e.id]={k:0}});BOSSES.forEach((b,i)=>{if((s.best||0)>=(i+1)*5)s.dex[b.id]={k:0}})}
   // 이후 버전이 생기면: if(s.v===4){...; s.v=5;}
   const d=newSave();for(const k in d)if(s[k]===undefined)s[k]=d[k];
   return s;
@@ -532,6 +555,7 @@ function town(first){
     {t:'💤 쉬기',k:full?'이미 가득':'무료',dis:full,f:()=>{restoreAll();SFX.heal();save();town()}},
     {t:'🧪 회복약',k:'15🪙',dis:S.gold<15,f:()=>{S.gold-=15;S.potions++;SFX.item();save();town()}},
     {t:'⚒️ 대장간',k:'장비 강화',f:()=>forge()},
+    {t:'📖 도감',k:`${Object.keys(S.dex||{}).filter(k=>DEX_TIP[k]).length}/${DEX_LIST().length}`,f:()=>dexView()},
     {t:'⏩ 전투 속도',k:spd().n,f:()=>{S.opt=S.opt||{};S.opt.speed=(((S.opt.speed)||0)+1)%SPEEDS.length;SFX.item();save();town()}},
     ...(S.pendingPerks>0?[{t:`✨ 특성 고르기 (${S.pendingPerks})`,cls:'main wide',f:()=>perkPick(()=>town())}]:[]),
   ]);
@@ -547,6 +571,19 @@ function showEquip(){
   칭호: <b>${RANKS[rankOf(S.lv)].n}</b>${rankOf(S.lv)<RANKS.length-1?` <span style="color:var(--dim)">(Lv${RANKS[rankOf(S.lv)+1].lv}에 「${RANKS[rankOf(S.lv)+1].n}」)</span>`:''}<br>
   특성: ${PERKS.filter(p=>P(p.id)).map(p=>p.ic+p.n+' '+P(p.id)).join(' · ')||'<span style="color:var(--dim)">없음 (레벨업 때 고름)</span>'}<br>
   <span style="color:var(--dim)">기록: ${S.stats.wins}승 · 쓰러짐 ${S.stats.deaths} · 퍼펙트 ${S.stats.perfects} · 최고 한 방 ${S.stats.bestHit||0} · 만난 사건 ${S.stats.events||0}</span>`);
+}
+function dexView(){
+  const L=DEX_LIST(),D=S.dex||{};const seen=L.filter(e=>D[e.id]).length,done=L.filter(e=>dexDone(e.id)).length;
+  setMsg(`📖 <b>그림자 도감</b> — 만난 적 ${seen}/${L.length} · 연구 완료 ${done}<br><span style="color:var(--dim);font-size:12px">같은 적을 ${DEX_GOAL}마리 쓰러뜨리면 연구 완료: 그 적에게 주는 피해 +10%</span>`);
+  info(L.map(e=>{const d=D[e.id];
+    if(!d)return `<div style="opacity:.55;margin:3px 0">❔ <b>???</b> <span style="color:var(--dim)">— ${e.at}층 부근${e.ai2?' · 👑보스':''}</span></div>`;
+    const ics=[...new Set([...e.ai,...(e.ai2||[])])].map(a=>(INTENTS[a]||INTENTS.atk).ic).join('');
+    const wk=e.fireEat?'🔥흡수·💧약점':e.weak==='fire'?'🔥약점':e.weak==='water'?'💧약점':'';
+    const k=d.k||0,ok=k>=DEX_GOAL;
+    return `<div style="margin:5px 0;padding-bottom:4px;border-bottom:1px solid var(--line)">${e.ai2?'👑':'👾'} <b style="color:${ok?'#8fe7ff':'#ffe2a8'}">${e.name}</b> <span style="color:var(--dim);font-size:12px">${e.at}층~ · 행동 ${ics}${wk?' · '+wk:''}</span><br>
+      <span style="font-size:13px">${DEX_TIP[e.id]}</span><br><span style="font-size:12px;color:${ok?'#8fe7ff':'var(--dim)'}">${ok?`📖 연구 완료 (피해 +10%) · ${k}마리`:`쓰러뜨림 ${k}/${DEX_GOAL}`}</span>
+      <div class="bar thin" style="max-width:160px"><i style="width:${Math.min(100,100*k/DEX_GOAL)}%;background:#8fe7ff"></i></div></div>`}).join(''));
+  setActs([{t:'돌아가기',cls:'wide',f:()=>town()}]);
 }
 const wCost=w=>20+w.atk*12,aCost=a=>Math.round(20+(a.def+a.hp/4)*12);
 function forge(){
@@ -600,6 +637,8 @@ function nextFloor(){
   const RG=regionOf(G.floor),newReg=(G.floor-1)%5===0;
   if(newReg){floatText(300,80,'— '+RG.n+' —','#ffcf6e',30);SFX.lv()}
   const notes=[...new Set(foes.map(e=>e.shell?'<span style="color:#9fd6e8">❄️ 서리 거울의 얼음 껍질: 🔥불이나 치명타로 깨기 전엔 물리 피해 절반</span>':e.fireEat?'<span style="color:#7fd1ff">🔥 도깨비불은 불을 먹고 회복한다. 💧물에 약함</span>':''))].filter(Boolean);
+  S.dex=S.dex||{};const firsts=[];foes.forEach(e=>{if(DEX_TIP[e.id]&&!S.dex[e.id]){S.dex[e.id]={k:0};firsts.push(e)}});
+  if(firsts.length)notes.push(...firsts.map(e=>`<span style="color:#8fe7ff">📖 <b>처음 만난 적: ${e.name.replace(/ [ABC]$/,'')}</b> — ${DEX_TIP[e.id]}</span>`));
   G.introMsg=(newReg?`<b style="color:#ffcf6e">📜 ${RG.n}</b> — ${RG.intro}<br>`:'')+`<b>${G.floor}층</b> — ${foes.some(e=>e.boss)?'👑 보스! ':''}<b>${foes.map(e=>e.name).join(', ')}</b> 등장!`+(notes.length?'<br>'+notes.join('<br>'):'');
   const ri=REGIONS.indexOf(RG);S.seenReg=S.seenReg||[];
   if(newReg&&STORY[ri]&&!S.seenReg.includes(ri)){S.seenReg.push(ri);save();
@@ -619,7 +658,7 @@ function roundStart(){
 function orderLine(){return '<span style="color:var(--dim)">순서: '+G.order.filter(o=>o.k==='m'?PM(o.id).hp>0:o.e.hp>0).map(o=>o.k==='m'?`<b style="color:#bfe3ff">${MEMBERS[o.id].name}</b>`:`<span style="color:#ffb0b0">${o.e.name}</span>`).join(' → ')+'</span>'}
 function foeLines(){
   const L=liveFoes().map(e=>{const I=INTENTS[e.intent]||INTENTS.atk;
-    const tag=(e.p2?' <span style="color:#ff6a6a">[분노]</span>':'')+(e.fireEat?' <span style="color:#7fd1ff">[🔥흡수·💧약점]</span>':e.weak==='fire'?' <span style="color:#ff9a3c">[🔥약점]</span>':e.weak==='water'?' <span style="color:#7fd1ff">[💧약점]</span>':'')+(e.stolen?` <span style="color:#e0c27a">[훔친 빛 ${e.stolen}]</span>`:'');
+    const tag=(e.p2?' <span style="color:#ff6a6a">[분노]</span>':'')+(e.fireEat?' <span style="color:#7fd1ff">[🔥흡수·💧약점]</span>':e.weak==='fire'?' <span style="color:#ff9a3c">[🔥약점]</span>':e.weak==='water'?' <span style="color:#7fd1ff">[💧약점]</span>':'')+(e.stolen?` <span style="color:#e0c27a">[훔친 빛 ${e.stolen}]</span>`:'')+(dexDone(e.id)?' <span style="color:#8fe7ff">[📖+10%]</span>':'');
     if(G.fog)return `<b style="color:#cfd8e6">❓ ${e.name}: ???</b>${tag} <span style="color:var(--dim);font-size:12px">— 안개 속이라 무엇을 할지 보이지 않는다</span>`;
     return `<b style="color:${I.c}">${I.ic} ${e.name}: ${I.n}</b>${tag} <span style="color:var(--dim);font-size:12px">— ${I.d}</span>`});
   return (G.fog?'<b style="color:#cfd8e6">🌫️ 안개 — 이번 판은 적의 속셈이 가려졌다! (🛡️방어·🧱벽이 안전, 🌪️불꽃 바람이 안개를 걷어 낸다)</b><br>':'')+L.join('<br>');
@@ -730,6 +769,7 @@ function hit(id,t,mult,el,opt={}){
   if(t.intent==='shield'&&el==='phys'&&!opt.pierce){dmg*=.25;fl('🛡️ 막혔다','#d9b38a',16,30)}
   if(t.shell&&!t.cracked){if(el==='fire'||crit)crackShell(t);else dmg*=.5}
   if(t.intent==='cocoon'&&!t.acted){if(el==='fire'){if(!t.burnt){t.burnt=true;fl('고치가 탄다!','#ff9a3c',18,52)}dmg*=1.3}else if(!t.burnt){dmg*=.3;fl('🐛 고치에 막힘','#e8e0c8',16,30)}}
+  if(dexDone(t.id))dmg*=1.1;
   dmg=Math.max(1,Math.round(dmg));
   t.hp-=dmg;t.hit=140;t.dx=18;
   if(crit){SFX.crit();fx.shake=14;fx.flash=.3;fx.stop=90;burst(t.x,t.y-50,'#ffd257',22)}else{SFX.hit();fx.shake=6;fx.stop=35;burst(t.x,t.y-50,el==='fire'?'#ff9a3c':el==='water'?'#7fd1ff':'#fff',10)}
@@ -739,9 +779,11 @@ function hit(id,t,mult,el,opt={}){
   if(t.hp>0&&(opt.interrupt&&CUTTABLE.includes(t.intent)||opt.wind&&t.intent==='veil')&&!t.acted&&!t.stun){t.stun=true;fl(CUTMSG[t.intent]||'끊었다!','#7be38a',22,64)}
   else if(t.hp>0&&opt.stun&&!t.stun&&Math.random()<opt.stun){t.stun=true;fl('기절!','#7be38a',22,64)}
   if(t.intent==='reflect'&&el!=='water'){const r=Math.max(1,Math.round(dmg*.5));const m=PM(id);m.hp=Math.max(1,m.hp-r);ANIM[id].hit=300;const p=mpos(id);setTimeout(()=>floatText(p[0],p[1]-90,'🪞-'+r,'#9fd6e8',24),120)}
-  if(t.hp<=0){t.hp=0;t.deadAt=performance.now();burst(t.x,t.y-50,t.col,26);SFX.win();if(t.stolen)returnLight(t)}
+  if(t.hp<=0){t.hp=0;t.deadAt=performance.now();burst(t.x,t.y-50,t.col,26);SFX.win();if(t.stolen)returnLight(t);dexKill(t)}
   else if(t.boss&&t.ai2&&!t.p2&&t.hp<=t.maxHp*.5)setTimeout(()=>bossPhase2(t),T(260));
 }
+function dexKill(t){const d=dexOf(t.id);if(!d)return;d.k=(d.k||0)+1;
+  if(d.k===DEX_GOAL){setTimeout(()=>floatText(t.x,t.y-170*t.sc,'📖 연구 완료! 피해 +10%','#8fe7ff',20),T(300));G.dexNews=(G.dexNews||[]).concat(t.name.replace(/^되살아난 /,'').replace(/ [ABC]$/,''))}}
 // 보스 2단계: 체력 절반 아래로 떨어지면 패턴이 바뀌고 전용 행동이 생긴다
 function bossPhase2(t){
   if(t.p2||t.hp<=0||G.mode!=='battle'||G.phase==='done')return;
@@ -818,6 +860,7 @@ function win(){
   const ups=levelCheck();
   if(ups)lines.push(`<b style="color:#ffd257">레벨 업! Lv${S.lv}</b> — 파티 전원 체력·마력 회복`);
   else party().forEach(id=>{const m=PM(id);m.hp=Math.min(ST[id].hp(),m.hp+Math.round(ST[id].hp()*.1));m.mp=Math.min(ST[id].mp(),m.mp+1)});
+  if(G.dexNews&&G.dexNews.length){lines.push(`<b style="color:#8fe7ff">📖 연구 완료: ${G.dexNews.join(', ')}</b> — 이제 이 적에게 주는 피해 +10%`);G.dexNews=null}
   if(f%5===0)lines.push(`<b>체크포인트!</b> 다음엔 ${f+1}층부터 시작할 수 있다.`);
   const joined=checkJoin();if(joined)lines.push(joined);
   const drop=(foes.some(e=>e.boss)||Math.random()<.3+.05*(party().length-1)+.08*P('luck'))?makeItem(f,foes.some(e=>e.boss)):null;
