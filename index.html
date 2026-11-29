@@ -160,6 +160,25 @@ const STORY=[
     ['yeoul','심지가 둘이었어요. 하나는 스승님 거고… 다른 하나는 누구 거죠?'],['hero','…내 등불이랑 똑같은 색이었어.'],
     ['narr','구름 사이로 등불길이 이어진다. (이야기는 다음에 계속)']],
 ];
+// 🔥 모닥불 대화: 동료마다 차례로 이어지는 이야기. 한 번 들을 때마다 유대 +1 (최대 BOND_MAX)
+const BOND_MAX=4;
+const CAMP_TALK={
+  yeoul:[
+    [['yeoul','사실 저, 길을 잃은 게 아니었어요.'],['hero','응?'],['yeoul','탑 아래 샘이 마르고 있어요. 큰등불이 다시 켜지면 샘도 돌아올까 해서… 혼자 올라왔던 거예요.'],['hero','그럼 처음부터 같은 걸 찾고 있었네.']],
+    [['yeoul','할머니가 샘지기였어요. 물은 "빌려 쓰는 것"이래요.'],['yeoul','그래서 전 남의 상처는 고쳐도, 제 상처는 못 고쳐요.'],['bawi','그럼 네 상처는 누가 고치냐?'],['yeoul','…그러니까 여러분이 안 다치게 지켜 주시면 되죠!']],
+    [['yeoul','어젯밤 꿈에 등불 두 개가 나왔어요. 하나는 따뜻했고, 하나는 차가웠어요.'],['hero','차가운 등불?'],['yeoul','네. 그런데 그 차가운 쪽이… 당신 등불이랑 색이 똑같았어요.'],['hero','(손에 든 등불이 잠깐 흔들린 것 같았다.)']],
+    [['yeoul','이상해요. 위로 갈수록 샘물 냄새가 나요.'],['bawi','탑 꼭대기에 물이 있을 리가 있나.'],['yeoul','누군가 위로 가져간 게 빛만이 아닌가 봐요. 샘도… 같이.'],['hero','그럼 꼭대기에서 둘 다 돌려받자. 약속할게.']],
+  ],
+  bawi:[
+    [['bawi','내 방패, 원래는 종루 문짝이었다.'],['hero','문짝이라고?'],['bawi','종지기들이 다 떠나고 문만 남았지. 지킬 게 없는 문은 쓸쓸하거든. 그래서 떼어 왔다. 하하!']],
+    [['bawi','솔직히 난 그림자는 안 무섭다. 무서운 건 배고픈 거지.'],['yeoul','또 그 얘기…'],['bawi','농담 아냐. 그림자가 자라고부터 아랫마을 화덕이 하나씩 꺼졌어. 불이 없으면 빵도 없다.'],['hero','(바위가 앞에 서는 이유를 조금 알 것 같다.)']],
+    [['bawi','네 스승, 나도 한 번 본 적 있다.'],['hero','정말?'],['bawi','어릴 때. 꺼진 화덕에 손가락으로 불을 붙여 주더라. 웃으면서 "이건 빌려주는 거다"라고 했지.'],['hero','…스승님다운 말이야.']],
+    [['bawi','꼭대기에 뭐가 있든, 앞은 내가 선다.'],['hero','왜 그렇게까지 해 줘?'],['bawi','빌린 불은 갚아야지. 그게 우리 집 규칙이다.'],['yeoul','그럼 저도 빌린 물 갚을게요!'],['bawi','좋아, 그럼 셋이 같이 갚는 거다!']],
+  ],
+};
+const BOND_FX={yeoul:{ic:'💧',d:v=>`치유량 +${v*5}%`},bawi:{ic:'🪨',d:v=>`바위가 받는 피해 -${v*5}%`}};
+const WA=id=>{const n=MEMBERS[id].name,c=n.charCodeAt(n.length-1)-0xAC00;return n+(c>=0&&c%28?'과':'와')};
+const BOND=id=>(S&&S.bond&&S.bond[id])||0;
 const MEMBERS={
   hero:{name:'나',full:'등불지기',icon:'🏮'},
   yeoul:{name:'여울',full:'치유사 여울',icon:'💧',joinAt:2,joinMsg:'"계단에서 길을 잃었어요… 같이 가도 될까요? 다치면 제가 고쳐 드릴게요."'},
@@ -245,7 +264,7 @@ function rollFx(it){if(it.fx||it.r<1||(it.r===1&&Math.random()>.6))return it;con
 function starterGear(id,best){const p=Math.max(1,Math.round(1+best*.4));
   return{weapon:{name:'평범한 '+WN[id][0],atk:p,r:0},armor:{name:'평범한 천옷',def:Math.round(best*.15),hp:Math.round(best*.8),r:0}}}
 function newSave(){return{v:SAVE_VER,lv:1,exp:0,gold:20,hp:null,mp:null,potions:2,best:0,checkpoint:1,
-  weapon:{name:'평범한 막대',atk:1,r:0},armor:{name:'평범한 천옷',def:0,hp:0,r:0},stats:{wins:0,deaths:0,perfects:0},perks:{},pendingPerks:0,dex:{},party:{yeoul:{joined:false,hp:null,mp:null,...starterGear('yeoul',0)},bawi:{joined:false,hp:null,mp:null,...starterGear('bawi',0)}},created:Date.now()};}
+  weapon:{name:'평범한 막대',atk:1,r:0},armor:{name:'평범한 천옷',def:0,hp:0,r:0},stats:{wins:0,deaths:0,perfects:0},perks:{},pendingPerks:0,dex:{},bond:{yeoul:0,bawi:0},party:{yeoul:{joined:false,hp:null,mp:null,...starterGear('yeoul',0)},bawi:{joined:false,hp:null,mp:null,...starterGear('bawi',0)}},created:Date.now()};}
 function migrate(s){
   if(!s||typeof s!=='object')return null;
   if(!s.v)s.v=1; // 버전 없던 시절 대비
@@ -526,6 +545,7 @@ function drawEvent(t){
     cx.fillStyle='#ffe9a8';cx.font='bold 13px sans-serif';cx.textAlign='center';cx.fillText('🕯️',-38,-71);
     for(let i=0;i<5;i++){const a=t/500+i*1.3;cx.fillStyle=`rgba(20,10,30,${.35+.2*Math.sin(a)})`;cx.beginPath();cx.arc(40+Math.cos(a)*18,-46+Math.sin(a*1.3)*10,10+i*2,0,7);cx.fill()}
     cx.fillStyle='#ffd257';cx.fillText('★',40,-41);
+  }else if(ev.kind==='camp'){drawFire(t,0,0,ev.done&&ev.res!=='rest'?.8:1);
   }else if(ev.kind==='altar'){
     cx.fillStyle='#4a4458';cx.fillRect(-30,-50,60,50);cx.fillStyle='#5d566d';cx.fillRect(-38,-58,76,10);cx.fillRect(-38,-6,76,6);
     cx.fillStyle='#2a2333';cx.fillRect(-4,-82,8,24);
@@ -642,6 +662,7 @@ function showEquip(){
   능력치: 나 공격 ${atk()} · 방어 ${def()} · 체력 ${maxHp()}${party().includes('yeoul')?` / 여울 마력 ${ST.yeoul.mag()} · 체력 ${ST.yeoul.hp()}`:''}${party().includes('bawi')?` / 바위 공격 ${ST.bawi.atk()} · 방어 ${ST.bawi.def()} · 체력 ${ST.bawi.hp()}`:''} <span style="color:var(--ok)">(처음보다 공격 ×${(atk()/7).toFixed(1)} · 체력 ×${(maxHp()/38).toFixed(1)})</span><br>
   기술: ${party().map(id=>{const nx=SK[id].find(s=>s.lv&&s.lv>S.lv);return `${MEMBERS[id].icon}${SK[id].filter(s=>S.lv>=(s.lv||1)).map(s=>s.ic).join('')}`+(nx?` <span style="color:var(--dim)">(Lv${nx.lv} ${nx.ic}${nx.n})</span>`:'')}).join(' · ')}<br>
   칭호: <b>${RANKS[rankOf(S.lv)].n}</b>${rankOf(S.lv)<RANKS.length-1?` <span style="color:var(--dim)">(Lv${RANKS[rankOf(S.lv)+1].lv}에 「${RANKS[rankOf(S.lv)+1].n}」)</span>`:''}<br>
+  ${party().length>1?`유대: ${party().filter(id=>id!=='hero').map(id=>{const b=BOND(id);return `${MEMBERS[id].icon}${MEMBERS[id].name} <span style="color:#ff8fb0">${'♥'.repeat(b)}${'♡'.repeat(BOND_MAX-b)}</span>`+(b?` (${BOND_FX[id].d(b)})`:'')}).join(' · ')} <span style="color:var(--dim)">— 탑 안 모닥불에서 이야기하면 깊어짐</span><br>`:''}
   특성: ${PERKS.filter(p=>P(p.id)).map(p=>p.ic+p.n+' '+P(p.id)).join(' · ')||'<span style="color:var(--dim)">없음 (레벨업 때 고름)</span>'}<br>
   <span style="color:var(--dim)">기록: ${S.stats.wins}승 · 쓰러짐 ${S.stats.deaths} · 퍼펙트 ${S.stats.perfects} · 최고 한 방 ${S.stats.bestHit||0} · 만난 사건 ${S.stats.events||0}${S.stats.elites?' · 정예 처치 '+S.stats.elites:''}</span>`);
 }
@@ -826,8 +847,8 @@ function memberAct(id,c){
       say(`${nm}의 ✨ 되살림의 물 → ${MEMBERS[t].name}이(가) 다시 일어섰다!`);return 800}
     case 'water':{const t=retarget(c.t);A.dx=18;beep(700,.25,'sine',.06,.5);say(`${nm}의 🌊 물살!`);hit(id,t,1.5,'water');return 700}
     case 'bash':{const t=retarget(c.t);A.dx=40;say(`${nm}의 🔨 방패 강타!`);hit(id,t,1.1,'phys',{interrupt:1,stun:.4+WF(id,'echo')/100});return 750}
-    case 'heal':{const t=PM(c.t).hp>0?c.t:alive().sort((a,b)=>PM(a).hp/ST[a].hp()-PM(b).hp/ST[b].hp())[0];healM(t,Math.round((ST[id].mag()*2+ST[t].hp()*.12)*(1+WF(id,'bless')/100)));spring(id);say(`${nm}의 💧 치유 → ${MEMBERS[t].name}`);return 650}
-    case 'healAll':{alive().forEach(t=>healM(t,Math.round((ST[id].mag()*1.2+ST[t].hp()*.08)*(1+WF(id,'bless')/100))));spring(id);say(`${nm}의 🌿 모두 치유!`);return 750}
+    case 'heal':{const t=PM(c.t).hp>0?c.t:alive().sort((a,b)=>PM(a).hp/ST[a].hp()-PM(b).hp/ST[b].hp())[0];healM(t,Math.round((ST[id].mag()*2+ST[t].hp()*.12)*(1+WF(id,'bless')/100+.05*BOND('yeoul'))));spring(id);say(`${nm}의 💧 치유 → ${MEMBERS[t].name}`);return 650}
+    case 'healAll':{alive().forEach(t=>healM(t,Math.round((ST[id].mag()*1.2+ST[t].hp()*.08)*(1+WF(id,'bless')/100+.05*BOND('yeoul')))));spring(id);say(`${nm}의 🌿 모두 치유!`);return 750}
     case 'taunt':{say(`${nm}: "이쪽이다!" 📣 적들의 공격을 끌어모은다`);floatText(mpos(id)[0],mpos(id)[1]-110,'📣 도발','#ffcf6e',20);SFX.warn();return 550}
     case 'guard':{m.mp=Math.min(ST[id].mp(),m.mp+2+(P('guard')?1:0));floatText(mpos(id)[0],mpos(id)[1]-110,'🛡️ 방어','#5fb4ff',18);SFX.guard();say(`${nm}은(는) 몸을 웅크렸다.`);return 450}
     case 'pot':{if(S.potions<1){say(`${nm}: 회복약이 다 떨어졌다!`);return 500}S.potions--;const t=c.t;
@@ -897,7 +918,7 @@ function pickTarget(e){
 function foeHit(e,id,mult,magic){
   const m=PM(id);if(m.hp<=0)return;const st=G.st[id]||{};
   let dmg=(e.atk*mult*(1+(Math.random()*.3-.15))-ST[id].def()*(magic?.3:.5))*(1-.06*P('skin'));
-  if(st.guard)dmg*=Math.max(.25,.5-.1*P('guard'));if(st.taunt)dmg*=.6;if(G.wall)dmg*=.55;dmg*=1-AF(id,'tough')/100;
+  if(st.guard)dmg*=Math.max(.25,.5-.1*P('guard'));if(st.taunt)dmg*=.6;if(G.wall)dmg*=.55;dmg*=1-AF(id,'tough')/100;if(id==='bawi')dmg*=1-.05*BOND('bawi');
   dmg=Math.max(1,Math.round(dmg));m.hp=Math.max(0,m.hp-dmg);
   let held=false;if(m.hp<=0&&AF(id,'last')&&!(G.lastUsed||{})[id]){G.lastUsed=G.lastUsed||{};G.lastUsed[id]=true;m.hp=1;held=true}
   const p=mpos(id);ANIM[id].hit=350;fx.shake=Math.max(fx.shake,mult>1.5?14:8);SFX.hurt();
@@ -1045,12 +1066,12 @@ function levelCheck(){ // 경험치로 레벨업 처리, 오른 레벨 수 반�
 // 보스 층·지역 첫 층 앞에는 안 나오고, 연달아 나오지 않음. 이벤트 칸을 지나면 같은 층의 전투가 이어진다.
 const EVENT_RATE=.3;
 // 지역 이야기 장면: joinScene과 같은 방식(▶ 다음/스페이스), 해설 줄은 화면 가운데 상자
-function storyScene(ri,done){
-  const lines=STORY[ri].filter(l=>l[0]==='narr'||party().includes(l[0]));let i=0;G.phase='story';
-  const show=()=>{G.story={ri,i,t0:performance.now(),line:lines[i]};SFX.item();
+function storyScene(ri,done,opt={}){
+  const lines=(opt.lines||STORY[ri]).filter(l=>l[0]==='narr'||party().includes(l[0]));let i=0;G.phase='story';
+  const show=()=>{G.story={ri,i,t0:performance.now(),line:lines[i],head:opt.head,camp:opt.camp};SFX.item();
     const sp=lines[i][0];setMsg(sp==='narr'?`<i style="color:#e8dcc4">${lines[i][1]}</i>`:`<b style="color:#bfe3ff">${MEMBERS[sp].name}</b>: ${lines[i][1]}`);
     const lastL=i===lines.length-1;
-    setActs([{t:lastL?`⬆️ ${G.floor}층으로`:'▶ 다음',k:'스페이스',cls:'main wide',f:()=>{if(G.phase!=='story')return;
+    setActs([{t:lastL?(opt.last||`⬆️ ${G.floor}층으로`):'▶ 다음',k:'스페이스',cls:'main wide',f:()=>{if(G.phase!=='story')return;
       if(!lastL){i++;show();return}
       G.story=null;done()}},...(lastL?[]:[{t:'⏭️ 건너뛰기',cls:'wide',f:()=>{if(G.phase!=='story')return;G.story=null;done()}}])])};
   show();
@@ -1060,10 +1081,11 @@ function drawStory(t){
   cx.save();cx.fillStyle='rgba(8,6,14,.78)';cx.fillRect(0,0,W,H);
   const rg=cx.createRadialGradient(W/2,120,10,W/2,120,260);rg.addColorStop(0,`hsla(${hue},70%,60%,.28)`);rg.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=rg;cx.fillRect(0,0,W,H);
   // 꼭대기의 희미한 불빛(떡밥): 지역이 오를수록 조금씩 밝아진다
-  const gl=.25+J.ri*.18+Math.sin(t/400)*.08;cx.fillStyle=`rgba(255,214,120,${gl})`;cx.beginPath();cx.arc(W/2,26,5+J.ri*1.5,0,6.28);cx.fill();
+  if(J.camp)drawFire(t,W/2,H-30,1.1);
+  else{const gl=.25+J.ri*.18+Math.sin(t/400)*.08;cx.fillStyle=`rgba(255,214,120,${gl})`;cx.beginPath();cx.arc(W/2,26,5+J.ri*1.5,0,6.28);cx.fill();}
   cx.textAlign='center';cx.font='bold 22px sans-serif';cx.lineWidth=5;cx.strokeStyle='#000';
-  const head='📜 '+RG.n;cx.strokeText(head,W/2,62);cx.fillStyle='#ffcf6e';cx.fillText(head,W/2,62);
-  const who=party().slice().reverse(),xs=who.length===1?[W/2]:who.length===2?[W/2+90,W/2-90]:[W/2+150,W/2,W/2-150];
+  const head=J.head||'📜 '+RG.n;cx.strokeText(head,W/2,62);cx.fillStyle='#ffcf6e';cx.fillText(head,W/2,62);
+  const who=party().slice().reverse(),xs=who.length===1?[W/2]:who.length===2?[W/2+90,W/2-90]:J.camp?[W/2+200,W/2+95,W/2-130]:[W/2+150,W/2,W/2-150];
   const sp=J.line[0];
   who.forEach((w,k)=>{const on=sp===w,sc=1.3*(on?1.05:1);cx.save();cx.globalAlpha=on?1:sp==='narr'?.8:.5;cx.translate(xs[k],H-40);cx.scale(sc,sc);
     if(w==='hero')drawHero(t,0,0,0);else if(w==='yeoul')drawYeoul(t,0,0,0);else drawBawi(t,0,0,0);cx.restore()});
@@ -1088,12 +1110,12 @@ function goNext(){
   nextFloor();
 }
 function floorEvent(kind){
-  const kinds=['chest','chest','merchant','altar','fork','fork'];kind=kind||kinds[Math.floor(Math.random()*kinds.length)];
+  const kinds=['chest','chest','merchant','altar','fork','fork',...(party().length>1?['camp','camp']:[])];kind=kind||kinds[Math.floor(Math.random()*kinds.length)];
   G.lastEv=G.floor;foes=[];G.phase='event';
-  G.ev={kind,done:false,title:{chest:'낡은 보물상자',merchant:'떠돌이 기름장수',altar:'꺼진 등불 제단',fork:'갈라진 계단'}[kind]};
+  G.ev={kind,done:false,title:{chest:'낡은 보물상자',merchant:'떠돌이 기름장수',altar:'꺼진 등불 제단',fork:'갈라진 계단',camp:'계단참 모닥불'}[kind]};
   S.stats.events=(S.stats.events||0)+1;
   hud();info('');SFX.item();floatText(440,110,'?','#ffcf6e',40);
-  ({chest:evChest,merchant:evMerchant,altar:evAltar,fork:evFork})[kind]();
+  ({chest:evChest,merchant:evMerchant,altar:evAltar,fork:evFork,camp:evCamp})[kind]();
 }
 function evContinue(lines){
   G.phase='evDone';G.ev.done=true;save();hud();
@@ -1123,6 +1145,28 @@ function evFork(){
   setActs([
     {t:'🕯️ 밝은 길',k:'1 · 평범한 전투 + 파티 체력 10%',cls:'wide',f:()=>{party().forEach(id=>{const m=PM(id);if(m.hp>0)m.hp=Math.min(ST[id].hp(),m.hp+Math.round(ST[id].hp()*.1))});SFX.heal();G.ev.res='safe';evContinue('등불 아래 길은 따뜻하다. <b style="color:#7be38a">파티 체력 조금 회복</b>.')}},
     {t:`🌑 짙은 그림자 길`,k:`2 · ★${A.ic}${A.n} 정예와 싸운다`,cls:'wide main',f:()=>{G.eliteNext=af;G.ev.res='dark';SFX.warn();fx.shake=6;evContinue(`그림자 속으로 들어섰다… <b style="color:#ffd257">★ 정예가 기다리고 있다!</b>`)}},
+  ]);
+}
+function drawFire(t,x,y,sc=1){cx.save();cx.translate(x,y);cx.scale(sc,sc);
+  const rg=cx.createRadialGradient(0,-20,4,0,-20,110+Math.sin(t/90)*6);rg.addColorStop(0,'rgba(255,170,70,.45)');rg.addColorStop(1,'rgba(255,170,70,0)');cx.fillStyle=rg;cx.fillRect(-130,-140,260,160);
+  cx.fillStyle='#5a3a22';cx.save();cx.rotate(.35);cx.fillRect(-30,-6,60,10);cx.restore();cx.save();cx.rotate(-.35);cx.fillRect(-30,-6,60,10);cx.restore();
+  for(let i=0;i<3;i++){const k=Math.sin(t/(80+i*23)+i)*4,h=(42-i*10)+k;cx.fillStyle=['#ff7a2a','#ffb347','#ffe9a8'][i];
+    cx.beginPath();cx.moveTo(-16+i*5,-2);cx.quadraticCurveTo(-14+i*4,-h*.6,Math.sin(t/120+i)*4,-h);cx.quadraticCurveTo(14-i*4,-h*.6,16-i*5,-2);cx.closePath();cx.fill()}
+  for(let i=0;i<4;i++){const a=((t/900+i*.25)%1);cx.fillStyle=`rgba(255,200,120,${1-a})`;cx.fillRect(Math.sin(i*2.3+t/300)*14,-30-a*70,2,2)}
+  cx.restore()}
+function evCamp(){
+  const L=party().filter(id=>id!=='hero');
+  setMsg(`계단참에 누군가 피워 두고 간 <b style="color:#ffb347">작은 모닥불</b>이 아직 타고 있다. 잠깐 앉아 갈까?<br><span style="color:var(--dim)">동료와 이야기하면 <b>유대</b>가 깊어져 전투에서 힘이 된다(파티 체력 10%). 혼자 불을 쬐면 체력을 더 회복한다(25%).</span>`);
+  const heal=r=>party().forEach(id=>{const m=PM(id);if(m.hp>0)m.hp=Math.min(ST[id].hp(),m.hp+Math.round(ST[id].hp()*r))});
+  setActs([
+    ...L.map((id,k)=>{const b=BOND(id),done=b>=BOND_MAX,F=BOND_FX[id];return {t:`${MEMBERS[id].icon} ${WA(id)} 이야기`,k:`${k+1} · 유대 ${'♥'.repeat(b)}${'♡'.repeat(BOND_MAX-b)}`+(done?' · 다 들었다':` → ${F.d(b+1)}`),cls:'wide'+(done?'':' main'),f:()=>{
+      if(G.phase!=='event')return;heal(.1);SFX.heal();
+      if(done){G.ev.res='talk';return evContinue(`${WA(id)} 말없이 불을 바라봤다. 이제 말하지 않아도 안다. <b style="color:#7be38a">체력 조금 회복</b>`)}
+      S.bond=S.bond||{yeoul:0,bawi:0};const lines=CAMP_TALK[id][b];
+      storyScene(Math.min(REGIONS.length-1,Math.floor((G.floor-1)/5)),()=>{S.bond[id]=b+1;G.ev.res='talk';const p=mpos(id);floatText(p[0],p[1]-110,'♥ 유대 '+(b+1),'#ff8fb0',24);burst(p[0],p[1]-50,'#ff8fb0',16);SFX.lv();
+        evContinue(`<b style="color:#ff8fb0">♥ ${WA(id)}의 유대가 깊어졌다 (${b+1}/${BOND_MAX})</b> — ${F.ic} ${F.d(b+1)}`+(b+1<BOND_MAX?'<br><span style="color:var(--dim)">다음 모닥불에서 이야기가 이어진다.</span>':'<br><b style="color:#ffd257">이야기를 끝까지 들었다!</b>'))},
+        {lines,head:`🔥 모닥불 — ${MEMBERS[id].full} (${b+1}/${BOND_MAX})`,camp:1,last:'🔥 불 끄고 일어서기'})}}}),
+    {t:'🌙 혼자 불 쬐기',k:`${L.length+1} · 파티 체력 25%`,cls:'wide',f:()=>{if(G.phase!=='event')return;heal(.25);SFX.heal();G.ev.res='rest';burst(150,250,'#7be38a',14);evContinue('타닥타닥. 불 앞에서 숨을 골랐다. <b style="color:#7be38a">파티 체력 회복</b>')}},
   ]);
 }
 function evMerchant(){
@@ -1194,7 +1238,7 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)save()});
 
 // 테스트용 훅
-window.__game={storyScene,STORY,floorEvent,goNext,joinScene,offerItem,makeItem,forge,town,ST,get curActs(){return curActs},PERKS,perkPick,get S(){return S},get G(){return G},get foes(){return foes},newSave,migrate,SAVE_KEY};
+window.__game={storyScene,evCamp,CAMP_TALK,STORY,floorEvent,goNext,joinScene,offerItem,makeItem,forge,town,ST,get curActs(){return curActs},PERKS,perkPick,get S(){return S},get G(){return G},get foes(){return foes},newSave,migrate,SAVE_KEY};
 title();requestAnimationFrame(loop);
 </script>
 </body>
